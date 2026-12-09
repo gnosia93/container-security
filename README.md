@@ -5,7 +5,7 @@
 
 ![](https://github.com/gnosia93/container-security/blob/main/images/k8s-exec-debug.jpg)
 
-
+* https://github.com/gnosia93/container-security/blob/main/topics/k8s-exec-debug-complete-security-guide-v3.md
 
 ## 1. 네트워크 격리 및 인바운드/아웃바운드 통제 (2.6.1 네트워크 접근) ##
 
