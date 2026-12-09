@@ -24,3 +24,12 @@
   * KMS Envelope Encryption: EKS etcd에 저장되는 Secret 리소스 자체를 AWS KMS 키로 암호화
   * External Secrets Operator (ESO): AWS Secrets Manager / Parameter Store와 연동하여 클러스터 외부에서 안전하게 시크릿을 주입하고 주기적 교체(Rotation) 자동화
   * 통신 구간 암호화(TLS/mTLS): ALB/NLB ACM 인증서 적용 및 서비스 메시(Istio / Cilium)를 통한 파드 간 내부 트래픽 암호화
+
+
+
+### 3. 파드 권한 및 클라우드 IAM 최소 권한 통제 (2.5.3 사용자 인증, 2.5.5 특수 계정 및 권한 관리) ###
+
+* 핵심 질문: "특정 파드가 해킹당했을 때, 워커 노드의 과도한 IAM 권한을 훔쳐 S3나 RDS의 개인정보에 접근할 수 있지 않나요?"
+* 다룰 내용:
+  * EKS Pod Identity / IRSA: 노드 IAM Role이 아닌 파드(ServiceAccount) 단위로 최소 권한 IAM Role을 매핑하여 권한 비대화 차단
+  * 파드 보안 컨텍스트(SecurityContext): runAsNonRoot: true, readOnlyRootFilesystem: true, allowPrivilegeEscalation: false 강제 적용
