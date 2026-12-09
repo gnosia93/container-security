@@ -50,3 +50,11 @@
 * 다룰 내용:
   * AWS GuardDuty EKS Protection: EKS 감사 로그 및 런타임 모니터링(Runtime Monitoring)을 통한 실시간 위협 탐지
   * Falco / Tetragon (eBPF 기반): 컨테이너 내부에서 비정상 프로세스 실행, 민감 파일(/etc/shadow 등) 열람 시 즉시 알림 및 파드 자동 격리(Kill)
+ 
+
+### 6. 서비스 연속성, 백업 및 재해복구(DR) (2.12.1 재해·재난 대비, 2.9.3 백업 및 복구 관리) ###
+
+* 핵심 질문: "클러스터나 가용영역(AZ)에 장애가 났을 때 개인정보처리시스템의 가용성과 데이터 복구를 어떻게 보장하나요?"
+* 다룰 내용:
+  * Velero를 활용한 정기 백업: 쿠버네티스 리소스 및 영구 볼륨(EBS) 스냅샷의 S3 자동 백업 및 복구 테스트 증적
+  * 다중 가용영역(Multi-AZ) 및 오토스케일링: Karpenter / HPA / PDB(PodDisruptionBudget)를 통한 무중단 운영 및 장애 격리
