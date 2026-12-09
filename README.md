@@ -33,3 +33,12 @@
 * 다룰 내용:
   * EKS Pod Identity / IRSA: 노드 IAM Role이 아닌 파드(ServiceAccount) 단위로 최소 권한 IAM Role을 매핑하여 권한 비대화 차단
   * 파드 보안 컨텍스트(SecurityContext): runAsNonRoot: true, readOnlyRootFilesystem: true, allowPrivilegeEscalation: false 강제 적용
+
+
+### 4. 컨테이너 이미지 무결성 및 취약점 점검 (2.10.8 패치관리, 2.11.2 취약점 점검 및 조치) ###
+
+* 핵심 질문: "악성코드가 심어진 비인가 이미지가 배포되거나, 심각한 CVE 취약점이 있는 베이스 이미지가 운영에 방치되고 있지 않나요?"
+* 다룰 내용:
+  * CI/CD 및 ECR 취약점 스캔: Trivy, Amazon Inspector를 활용한 빌드/푸시 단계 취약점 탐지 및 Critical/High 등급 배포 차단
+  * 이미지 서명 및 검증: Cosign(Sigstore) + Kyverno를 연동하여 서명된 공식 이미지 외에는 클러스터에 절대 배포되지 않도록(Admission 차단) 구성
+
