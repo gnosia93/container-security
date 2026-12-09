@@ -14,3 +14,13 @@
   * Kubernetes NetworkPolicy (Cilium / Calico / VPC CNI): 기본 차단(Default Deny) 정책 및 네임스페이스/파드 간 최소 권한 통신 허용
 	* EKS 엔드포인트 접근 통제: 클러스터 API 서버를 Public이 아닌 Private 전용으로 잠그고 Bastion/VPN을 통해서만 접근하도록 구성
 	* Egress(아웃바운드) 통제: NAT Gateway / AWS Network Firewall을 통한 외부 도메인 화이트리스트 제어
+
+
+
+### 2. 시크릿(Secret) 및 개인정보 암호화 관리 (2.7.1 암호정책 적용, 2.7.2 암호키 관리) ###
+
+* 핵심 질문: "DB 비밀번호나 API 키가 쿠버네티스 기본 Secret(Base64 인코딩)이나 Git 저장소에 평문으로 노출되어 있지 않나요?"
+* 다룰 내용:
+  * KMS Envelope Encryption: EKS etcd에 저장되는 Secret 리소스 자체를 AWS KMS 키로 암호화
+  * External Secrets Operator (ESO): AWS Secrets Manager / Parameter Store와 연동하여 클러스터 외부에서 안전하게 시크릿을 주입하고 주기적 교체(Rotation) 자동화
+  * 통신 구간 암호화(TLS/mTLS): ALB/NLB ACM 인증서 적용 및 서비스 메시(Istio / Cilium)를 통한 파드 간 내부 트래픽 암호화
