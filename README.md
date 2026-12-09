@@ -42,3 +42,11 @@
   * CI/CD 및 ECR 취약점 스캔: Trivy, Amazon Inspector를 활용한 빌드/푸시 단계 취약점 탐지 및 Critical/High 등급 배포 차단
   * 이미지 서명 및 검증: Cosign(Sigstore) + Kyverno를 연동하여 서명된 공식 이미지 외에는 클러스터에 절대 배포되지 않도록(Admission 차단) 구성
 
+
+
+### 5. 런타임 이상행위 탐지 및 침해사고 대응 (2.9.6 비정상 행위 탐지, 2.11.5 사고 대응) ###
+
+* 핵심 질문: "파드 내부 접근을 막았더라도, 애플리케이션 취약점(RCE 등)을 통해 파드 안에서 갑자기 셸이 실행되거나 암호화폐 채굴, 비정상 파일 변조가 일어나면 어떻게 탐지하나요?"
+* 다룰 내용:
+  * AWS GuardDuty EKS Protection: EKS 감사 로그 및 런타임 모니터링(Runtime Monitoring)을 통한 실시간 위협 탐지
+  * Falco / Tetragon (eBPF 기반): 컨테이너 내부에서 비정상 프로세스 실행, 민감 파일(/etc/shadow 등) 열람 시 즉시 알림 및 파드 자동 격리(Kill)
