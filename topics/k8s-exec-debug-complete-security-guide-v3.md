@@ -12,14 +12,19 @@
 
 ---
 
-## 2. 4계층(Layer) 심층 방어 전략
+## 2. 계층별(Layer) 심층 방어 전략 (예방 4계층 + 탐지는 6장)
 
 ### ① 쿠버네티스 API 권한(RBAC) 차단 (필수)
 * 일반 개발자 및 서비스 계정의 Role/ClusterRole에서 **`pods/exec`**와 **`pods/ephemeralcontainers`** 권한을 완전히 제외하고, 조회(`get`, `list`, `watch`) 및 로그(`pods/log`) 권한만 부여합니다.
+* 같은 효과를 내는 우회 권한도 함께 제외합니다.
+  * `pods/attach`, `pods/portforward`: 실행 중인 컨테이너 프로세스에 붙거나 내부 포트로 직접 접근합니다.
+  * `nodes/proxy`: kubelet API를 통해 API 서버의 `pods/exec` 권한 검사 없이 컨테이너에서 명령을 실행할 수 있습니다.
+  * `pods` `create` 및 워크로드(Deployment 등) 생성·수정 권한: 셸이 있는 새 파드를 만들거나 `kubectl debug --copy-to`로 파드 복제본을 띄워 진입할 수 있으므로, 운영 환경에서는 CI/CD·GitOps 주체에게만 부여합니다.
+* RBAC는 허용 규칙의 합집합이므로, 다른 Role/ClusterRoleBinding이 권한을 주고 있지 않은지 `kubectl auth can-i create pods/exec --as=<사용자> -n <네임스페이스>`로 확인합니다.
 * `cluster-admin` 권한 사용을 최소화하고 비상용(Break-glass) 계정으로만 분리 운영합니다.
 
 ### ② 클러스터 보안 정책 엔진(PSA / Kyverno / OPA Gatekeeper) 적용
-* **Pod Security Admission (PSA):** 네임스페이스에 `restricted` 레벨을 적용하여, `kubectl debug node/...` 등을 통해 호스트 경로(`hostPath`)나 호스트 프로세스(`hostPID`)에 접근하는 특권 디버깅 파드 생성을 차단합니다.
+* **Pod Security Admission (PSA):** 네임스페이스에 `restricted` 레벨을 적용하여, `kubectl debug node/...` 등을 통해 호스트 경로(`hostPath`)나 호스트 프로세스(`hostPID`)에 접근하는 특권 디버깅 파드 생성을 차단합니다. 노드 디버깅 파드는 kubectl 현재 컨텍스트의 네임스페이스(기본값 `default`)에 생성되므로, 운영 네임스페이스뿐 아니라 `default`를 포함한 모든 네임스페이스에 적용해야 합니다.
 * **Kyverno / OPA Gatekeeper:** `ephemeralContainers` 필드가 포함된 파드 업데이트 요청을 클러스터 입구(Admission)에서 전면 거부하여, 관리자 권한을 가진 사용자의 실수나 우회 접근까지 차단합니다.
 
 ### ③ 최소 권한 컨테이너 이미지 사용 (Distroless)
@@ -32,15 +37,15 @@
 | :--- | :--- | :--- |
 | **호스트 셸 (`sh`/`bash`)** | **없음** (별도 관리 컨테이너 사용) | **있음** (기본 Fedora 기반 리눅스 셸) |
 | **패키지 매니저** | 없음 (불변 이미지 단위 업데이트) | 있음 (`dnf` 탑재) |
-| **기본 보안 모듈** | DM-verity, SELinux | **SELinux (`Enforcing` 기본 활성화)** |
+| **기본 보안 모듈** | dm-verity, SELinux (`Enforcing`) | SELinux (**기본값 `Permissive`**, `Enforcing` 전환 필요) |
 | **파드 접근 차단 (`exec`/`debug`)** | RBAC + Policy + Distroless로 차단 | **동일하게** RBAC + Policy + Distroless로 차단 |
 | **노드 우회 접근 차단 방법** | `admin` / `control` 컨테이너 비활성화 | **SSH 키 제거 + SSM 세션 차단 + IMDSv2 강제** |
 
-* **AWS Bottlerocket 조치:** 노드 User Data 설정에서 `admin` 및 `control` 관리 컨테이너를 비활성화(`enabled = false`)하여, 노드에 접속한 뒤 `ctr` CLI로 파드 컨테이너에 강제 진입하는 경로를 차단합니다.
+* **AWS Bottlerocket 조치:** 노드 User Data 설정에서 `admin` 및 `control` 관리 컨테이너를 비활성화(`enabled = false`)하여, 노드에 접속한 뒤 호스트 루트 셸(`sheltie`)이나 `ctr` CLI로 파드 컨테이너에 강제 진입하는 경로를 차단합니다. (`admin` 컨테이너는 기본 비활성화, `control` 컨테이너는 기본 활성화 상태이며, `control`을 끄면 SSM을 통한 노드 관리도 불가능해지므로 비상 시 노드 교체 절차를 준비해 둡니다.)
 * **Amazon Linux 2023 (AL2023) 조치:**
   1. **SSH 차단:** 노드 그룹 생성 시 EC2 Key Pair를 미지정하고, 보안 그룹에서 22번 포트를 닫습니다.
   2. **AWS SSM 통제:** IAM 정책에서 `ssm:StartSession` 권한을 제거하거나 비상용 관리자 역할에만 MFA 조건부로 제한합니다. (필요시 노드 IAM Role에서 `AmazonSSMManagedInstanceCore` 정책 제거 및 에이전트 비활성화)
-  3. **SELinux 유지:** 기본 활성화된 SELinux(`Enforcing`) 모드를 해제하지 않고 유지하여 컨테이너 프로세스의 호스트 탈출을 커널 레벨에서 방어합니다.
+  3. **SELinux Enforcing 전환:** AL2023의 SELinux 기본값은 `Permissive`(위반을 기록만 하고 차단하지 않음)입니다. 워크로드 호환성을 검증한 뒤 `Enforcing` 모드로 전환하여 컨테이너 프로세스의 호스트 탈출을 커널 레벨에서 방어합니다.
   4. **IMDSv2 강제:** 파드 내부에서 노드 IAM 권한을 탈취하지 못하도록 IMDSv2를 필수로 강제하고 `HttpPutResponseHopLimit`을 `1`로 설정합니다.
 
 ---
@@ -54,14 +59,17 @@ kind: ClusterRole
 metadata:
   name: pod-readonly-no-exec
 rules:
-  # 파드 및 로그 조회만 허용 (pods/exec, pods/ephemeralcontainers 제외)
+  # 파드·서비스·이벤트 및 로그 조회만 허용
+  # (pods/exec, pods/attach, pods/portforward, pods/ephemeralcontainers, nodes/proxy 제외)
   - apiGroups: [""]
     resources:
       - pods
       - pods/log
       - pods/status
+      - services
+      - events
     verbs: ["get", "list", "watch"]
-  # 디플로이먼트, 서비스 등 워크로드 상태 조회
+  # 디플로이먼트 등 워크로드 상태 조회
   - apiGroups: ["apps"]
     resources:
       - deployments
@@ -113,7 +121,6 @@ metadata:
     policies.kyverno.io/description: >-
       kubectl debug를 통한 임시 컨테이너(ephemeralContainers) 추가를 전면 차단합니다.
 spec:
-  validationFailureAction: Enforce
   background: false
   rules:
     - name: deny-ephemeral-containers
@@ -122,7 +129,11 @@ spec:
           - resources:
               kinds:
                 - Pod
+                # kubectl debug는 pods/ephemeralcontainers 하위 리소스로 요청되므로 반드시 포함
+                - Pod/ephemeralcontainers
       validate:
+        # Kyverno 1.13+ 규칙 단위 설정 (구버전은 spec.validationFailureAction: Enforce 사용)
+        failureAction: Enforce
         message: "보안 정책에 의해 실행 중인 파드에 임시 컨테이너(kubectl debug)를 추가할 수 없습니다."
         pattern:
           spec:
@@ -131,6 +142,8 @@ spec:
 ```
 
 ### ④ OPA Gatekeeper Policy: 임시 컨테이너(`ephemeralContainers`) 원천 차단
+> 임시 컨테이너 추가는 `pods/ephemeralcontainers` 하위 리소스에 대한 `UPDATE` 요청입니다. Gatekeeper의 ValidatingWebhookConfiguration 규칙에 이 하위 리소스가 포함되어 있는지 먼저 확인하세요. 포함되지 않으면 아래 정책은 평가되지 않습니다.
+
 ```yaml
 apiVersion: templates.gatekeeper.sh/v1
 kind: ConstraintTemplate
@@ -266,6 +279,7 @@ resource "aws_launch_template" "bottlerocket_hardened" {
 resource "aws_eks_node_group" "bottlerocket_nodes" {
   cluster_name    = var.cluster_name
   node_group_name = "bottlerocket-hardened-ng"
+  # 위에서 만든 SSM 정책 제외 노드 Role을 재사용 (이름만 al2023, OS 공통으로 사용 가능)
   node_role_arn   = aws_iam_role.eks_al2023_node_role.arn
   subnet_ids      = var.private_subnet_ids
   ami_type        = "BOTTLEROCKET_x86_64"
@@ -390,6 +404,8 @@ fields @timestamp, user.username, sourceIPs.0, objectRef.namespace, objectRef.na
 | limit 50
 ```
 
+> `kubectl debug node/...`는 하위 리소스가 아니라 일반 파드 생성 요청으로 기록되므로 위 쿼리로는 잡히지 않습니다. PSA 위반으로 거부된(`403`) 파드 생성 이벤트나 `hostPID`/`hostPath`를 사용하는 파드 생성을 별도로 모니터링하세요.
+
 ### ③ AWS CloudTrail + EventBridge를 통한 SSM 우회 접속 탐지 규칙
 AL2023 워커 노드에 대해 누군가 `ssm:StartSession`을 호출할 경우 즉시 알림(SNS/Slack 등)을 트리거하는 EventBridge 이벤트 패턴입니다.
 
@@ -410,11 +426,11 @@ AL2023 워커 노드에 대해 누군가 `ssm:StartSession`을 호출할 경우 
 
 | 계층 (Layer) | 적용 대상 | 핵심 보안 조치 | 완료 여부 |
 | :--- | :--- | :--- | :---: |
-| **API 권한 (RBAC)** | 사용자 / 서비스 계정 | `pods/exec` 및 `pods/ephemeralcontainers` 권한 제거 | [ ] |
+| **API 권한 (RBAC)** | 사용자 / 서비스 계정 | `pods/exec`, `pods/attach`, `pods/portforward`, `pods/ephemeralcontainers`, `nodes/proxy` 권한 제거 | [ ] |
 | **클러스터 정책** | 네임스페이스 / 클러스터 | PSA `restricted` 적용 및 Kyverno / OPA 임시 컨테이너 차단 | [ ] |
 | **애플리케이션 이미지** | 컨테이너 이미지 | Distroless / Scratch 이미지 사용으로 `sh` 및 셸 유틸리티 제거 | [ ] |
 | **호스트 OS (Bottlerocket)** | 워커 노드 (EC2/Karpenter) | User Data로 `admin` / `control` 컨테이너 비활성화 | [ ] |
-| **호스트 OS (AL2023)** | 워커 노드 (EC2/Karpenter) | SSH 키 미지정, SSM 차단/중지, SELinux 유지, IMDSv2 강제 | [ ] |
+| **호스트 OS (AL2023)** | 워커 노드 (EC2/Karpenter) | SSH 키 미지정, SSM 차단/중지, SELinux `Enforcing` 전환, IMDSv2 강제 | [ ] |
 | **탐지 및 감사 로그** | EKS Audit / CloudTrail | `audit` 로그 활성화 및 `exec`/`debug`/`StartSession` 경보 연동 | [ ] |
 
 > **운영 권장 사항:** 컨테이너 내부 접속을 차단한 환경에서는 장애 분석과 디버깅을 위해 `kubectl logs` 권한만 허용하거나 중앙 집중식 로깅/모니터링 시스템(CloudWatch, Datadog, ELK 등)을 활용하는 것을 권장합니다.
