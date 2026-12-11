@@ -15,6 +15,8 @@
 | EKS on Fargate | Pod마다 전용 VM·커널, 특권/HostNetwork 불가, IMDS 없음, Pod별 보안그룹 | 2.6.1, 2.6.2(독립 서버), 2.6.4, 2.10.8 | [가이드](topics/eks-fargate-security.md) |
 | EKS Hybrid Nodes | 데이터는 온프레미스, 컨트롤 플레인은 AWS 관리, 임시 IAM 자격증명, 기존 보안 솔루션 재사용 | 2.5.x, 2.6.7, 2.9.4, 2.10.9, 3.3.4 | [가이드](topics/eks-hybrid-nodes-security.md) |
 
+* [컨테이너 환경의 백신: 노드 에이전트는 어떻게 컨테이너를 보는가 (2.10.9 악성코드 통제)](topics/container-antivirus-node-agent.md)
+
 ## 1. 네트워크 격리 및 인바운드/아웃바운드 통제 (2.6.1 네트워크 접근)
 
 * 핵심 질문: "파드 간 통신이 무분별하게 열려 있거나, 침해된 파드가 외부 C&C 서버로 개인정보를 유출할 수 있지 않나요?"
