@@ -16,6 +16,7 @@
 | EKS Hybrid Nodes | 데이터는 온프레미스, 컨트롤 플레인은 AWS 관리, 임시 IAM 자격증명, 기존 보안 솔루션 재사용 | 2.5.x, 2.6.7, 2.9.4, 2.10.9, 3.3.4 | [가이드](topics/eks-hybrid-nodes-security.md) |
 
 * [컨테이너 환경의 백신: 노드 에이전트는 어떻게 컨테이너를 보는가 (2.10.9 악성코드 통제)](topics/container-antivirus-node-agent.md)
+* [컨테이너 취약성 유형과 통제 방법 (NIST SP 800-190 · OWASP K8s Top 10 · ISMS-P 매핑)](topics/container-vulnerability-types-and-controls.md)
 
 ## 1. 네트워크 격리 및 인바운드/아웃바운드 통제 (2.6.1 네트워크 접근)
 
